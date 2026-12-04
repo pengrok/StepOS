@@ -13,7 +13,7 @@ export default function SimulatePage(props: PageProps<"/simulate">) {
 }
 
 async function SimulateContent({ searchParams }: PageProps<"/simulate">) {
-  const { spec: raw } = await searchParams;
+  const { spec: raw, mode } = await searchParams;
   let input: unknown = SAMPLE_SCHEDULING;
   try {
     if (typeof raw === "string") input = JSON.parse(raw);
@@ -37,5 +37,7 @@ async function SimulateContent({ searchParams }: PageProps<"/simulate">) {
       </main>
     );
   }
-  return <Simulator spec={parsed.data} />;
+  // 문제나 모드가 바뀌면 단계·입력 상태를 새로 시작한다
+  const m = mode === "check" ? "check" : "view";
+  return <Simulator key={`${m}:${typeof raw === "string" ? raw : ""}`} spec={parsed.data} mode={m} />;
 }

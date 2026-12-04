@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProblemSpecSchema, type PagingSpec, type SchedulingSpec } from "@/lib/schema";
-import { SAMPLE_PAGING, SAMPLE_SCHEDULING, encodeSpec } from "@/lib/samples";
+import { PRACTICE } from "@/lib/practice";
+import { SAMPLE_PAGING, SAMPLE_SCHEDULING, simulateUrl, type SimulateMode } from "@/lib/samples";
 
 type Kind = "scheduling" | "paging";
 const SCHED_ALGS = ["FCFS", "SJF", "SRTF", "HRN", "RR", "PRIORITY"] as const;
@@ -49,12 +50,29 @@ export default function InputPage() {
     }
   };
 
-  const run = () => {
+  // check: 내 풀이를 먼저 넣고 확인 (기획서의 기본 흐름), view: 바로 한 단계씩 보기
+  const run = (mode: SimulateMode) => {
     const spec = kind === "scheduling" ? sched : { ...paging, references: refsText.split(/[\s,]+/).filter(Boolean).map(Number) };
     const r = ProblemSpecSchema.safeParse(spec);
     if (!r.success) return setErrors(r.error.issues.map((i) => i.message));
     setErrors([]);
-    router.push(`/simulate?spec=${encodeSpec(r.data)}`);
+    router.push(simulateUrl(r.data, mode));
+  };
+
+  // 연습문제: 문제 글과 조건 표를 함께 채운다
+  const loadPractice = (id: string) => {
+    const p = PRACTICE.find((x) => x.id === id);
+    if (!p) return;
+    setProblemText(p.text);
+    setPhoto(null);
+    setAi({ state: "idle" });
+    setErrors([]);
+    setKind(p.spec.kind);
+    if (p.spec.kind === "scheduling") setSched(p.spec);
+    else {
+      setPaging(p.spec);
+      setRefsText(p.spec.references.join(" "));
+    }
   };
 
   const setProc = (k: number, field: "id" | "arrival" | "burst" | "priority", v: string) =>
@@ -72,14 +90,42 @@ export default function InputPage() {
       <header>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">스텝OS</h1>
         <p className="mt-2 max-w-xl text-pencil">
-          운영체제 문제를 넣으면 간트 차트와 프레임 표를 한 단계씩 그려 보여 줍니다. 각 단계마다 왜 그렇게 됐는지도
-          설명합니다.
+          운영체제 문제를 넣고 손으로 푼 풀이를 넣으면, 처음 틀린 단계를 찾아 줍니다. 간트 차트와 프레임 표를 한 단계씩 그리며 왜
+          그렇게 되는지도 설명합니다.
         </p>
       </header>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section className="border-2 border-ink bg-surface p-5">
-          <h2 className="text-lg font-bold">문제 그대로 넣기</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">문제 그대로 넣기</h2>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-pencil">연습문제</span>
+              <select
+                value=""
+                onChange={(e) => loadPractice(e.target.value)}
+                className="max-w-56 border border-pencil/40 bg-paper px-2 py-1.5"
+              >
+                <option value="" disabled>
+                  불러오기 (20개)
+                </option>
+                <optgroup label="CPU 스케줄링">
+                  {PRACTICE.filter((p) => p.spec.kind === "scheduling").map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="페이지 교체">
+                  {PRACTICE.filter((p) => p.spec.kind === "paging").map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </label>
+          </div>
           <label htmlFor="problem" className="mt-3 block text-sm text-pencil">
             문제 글을 붙여 넣거나 사진을 올리면 AI가 오른쪽 조건 표를 채웁니다.
           </label>
@@ -292,9 +338,18 @@ export default function InputPage() {
               ))}
             </ul>
           )}
-          <button onClick={run} className="mt-5 w-full border-2 border-ink bg-ink py-3 text-lg font-bold text-paper hover:bg-ink/90">
-            한 단계씩 풀어 보기
-          </button>
+          <div className="mt-5 grid gap-2 sm:grid-cols-[1fr_auto]">
+            <button
+              onClick={() => run("check")}
+              className="border-2 border-ink bg-ink py-3 text-lg font-bold text-paper hover:bg-ink/90"
+            >
+              내 풀이부터 확인하기
+            </button>
+            <button onClick={() => run("view")} className="border-2 border-ink bg-surface px-4 py-3 font-medium hover:bg-marker/60">
+              풀이 바로 보기
+            </button>
+          </div>
+          <p className="mt-2 text-sm text-pencil">손으로 먼저 풀어 보고 확인하면, 어디서 틀렸는지 바로 알 수 있습니다.</p>
         </section>
       </div>
     </main>

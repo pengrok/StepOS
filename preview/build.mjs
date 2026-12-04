@@ -2,15 +2,18 @@
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const out = process.argv[2] ?? "stepos-preview.html";
 const tmp = mkdtempSync(join(tmpdir(), "stepos-"));
-const shim = (f) => new URL(`./shims/${f}`, import.meta.url).pathname;
+// Windows에서도 맞는 경로가 나오도록 fileURLToPath를 쓴다
+const shim = (f) => fileURLToPath(new URL(`./shims/${f}`, import.meta.url));
 
 const js = await build({
-  entryPoints: [new URL("./main.tsx", import.meta.url).pathname],
+  entryPoints: [fileURLToPath(new URL("./main.tsx", import.meta.url))],
   bundle: true,
   minify: true,
   write: false,
@@ -26,7 +29,10 @@ const js = await build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 
-execFileSync("npx", ["@tailwindcss/cli", "-i", "src/app/globals.css", "-o", join(tmp, "app.css"), "--minify"], {
+// Tailwind CLI를 node로 직접 실행한다 (Windows에서 npx.cmd를 셸로 부르지 않기 위해)
+const require = createRequire(import.meta.url);
+const tailwindCli = join(dirname(require.resolve("@tailwindcss/cli/package.json")), "dist", "index.mjs");
+execFileSync(process.execPath, [tailwindCli, "-i", "src/app/globals.css", "-o", join(tmp, "app.css"), "--minify"], {
   stdio: "inherit",
 });
 const css = readFileSync(join(tmp, "app.css"), "utf8");

@@ -55,7 +55,7 @@ function queueJoins(trace: SchedulingTrace, upto: number) {
   return joins;
 }
 
-function metricText(spec: SchedulingSpec, trace: SchedulingTrace, id: string, value: number, time: number): string {
+export function metricText(spec: SchedulingSpec, trace: SchedulingTrace, id: string, value: number, time: number): string {
   const p = trace.processes.find((x) => x.id === id)!;
   switch (spec.algorithm) {
     case "SJF":
@@ -71,7 +71,7 @@ function metricText(spec: SchedulingSpec, trace: SchedulingTrace, id: string, va
   }
 }
 
-const better = (spec: SchedulingSpec) =>
+export const better = (spec: SchedulingSpec) =>
   spec.algorithm === "HRN"
     ? "가장 큰"
     : spec.algorithm === "PRIORITY"

@@ -24,6 +24,46 @@
   --font-sans: var(--font-plex), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
+/* 단계가 바뀔 때의 움직임: 새로 생긴 것만 짧게 움직인다 */
+@theme {
+  --animate-pop: pop 0.35s ease-out;
+  --animate-reveal: reveal 0.5s ease-out;
+  --animate-flash: flash 1s ease-out;
+  --animate-rise: rise 0.3s ease-out;
+
+  @keyframes pop {
+    from {
+      transform: scale(0.6);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+  @keyframes reveal {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+  @keyframes flash {
+    0%,
+    30% {
+      background-color: var(--marker);
+      box-shadow: inset 0 0 0 2px var(--fault);
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(6px);
+      opacity: 0;
+    }
+  }
+}
+
 body {
   background-color: var(--paper);
   background-image:
@@ -43,5 +83,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
