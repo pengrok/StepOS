@@ -27,7 +27,9 @@ export const encodeSpec = (spec: ProblemSpec) => encodeURIComponent(JSON.stringi
 
 // check: 내 풀이를 먼저 넣고 정답을 보는 흐름(기본), view: 바로 한 단계씩 보기
 export type SimulateMode = "check" | "view";
-export const simulateUrl = (spec: ProblemSpec, mode: SimulateMode) => `/simulate?spec=${encodeSpec(spec)}&mode=${mode}`;
+// variant: 수치만 바꾼 변형 문제로 열었음 (AI가 문제 글을 씀)
+export const simulateUrl = (spec: ProblemSpec, mode: SimulateMode, variant = false) =>
+  `/simulate?spec=${encodeSpec(spec)}&mode=${mode}${variant ? "&variant=1" : ""}`;
 
 // 프로세스별 색 (모눈종이 위에서 서로 구분되는 색연필 톤)
 export const PROCESS_COLORS = ["#3d6fd9", "#e0892b", "#8a55c9", "#2e9e8f", "#c94f7c", "#7a8c2e"];

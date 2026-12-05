@@ -43,10 +43,21 @@ function writeCache(key: string, text: string) {
 
 export type AiReply = { ok: true; text: string; cached: boolean } | { ok: false; message: string };
 
-export async function requestExplain(body: ExplainRequest): Promise<AiReply> {
+// 같은 요청이 동시에 두 번 나가면(두 번 누름, 개발 모드의 effect 두 번 실행) 한 번만 부른다
+const inflight = new Map<string, Promise<AiReply>>();
+
+export function requestExplain(body: ExplainRequest): Promise<AiReply> {
   const key = PREFIX + hash(JSON.stringify(body));
   const saved = readCache(key);
-  if (saved) return { ok: true, text: saved, cached: true };
+  if (saved) return Promise.resolve({ ok: true, text: saved, cached: true });
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = send(key, body).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function send(key: string, body: ExplainRequest): Promise<AiReply> {
   try {
     const res = await fetch("/api/explain", {
       method: "POST",

@@ -21,7 +21,7 @@ const SPEEDS = [
   { label: "빠르게", ms: 550 },
 ];
 
-export default function Simulator({ spec, mode }: { spec: ProblemSpec; mode: SimulateMode }) {
+export default function Simulator({ spec, mode, variant = false }: { spec: ProblemSpec; mode: SimulateMode; variant?: boolean }) {
   const router = useRouter();
   const trace = useMemo(() => simulate(spec), [spec]);
   const total = trace.steps.length;
@@ -117,7 +117,7 @@ export default function Simulator({ spec, mode }: { spec: ProblemSpec; mode: Sim
   const stepLabel =
     trace.kind === "scheduling" ? `시각 ${trace.steps[i].time}` : `참조 ${i + 1}번째 (페이지 ${trace.steps[i].page})`;
   const atEnd = i === total - 1;
-  const newVariant = () => router.push(simulateUrl(makeVariant(spec, Date.now() % 2147483647), "check"));
+  const newVariant = () => router.push(simulateUrl(makeVariant(spec, Date.now() % 2147483647), "check", true));
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
@@ -132,7 +132,7 @@ export default function Simulator({ spec, mode }: { spec: ProblemSpec; mode: Sim
         </p>
       </header>
 
-      <ProblemCard spec={spec} open={mode === "check"} />
+      <ProblemCard spec={spec} open={mode === "check"} variant={variant} />
 
       {mode === "check" && (
         <CheckAnswer

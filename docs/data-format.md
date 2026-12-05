@@ -191,7 +191,9 @@ JSON으로 보냅니다. `spec`은 위의 문제 조건 형식이고, 서버가 
 
 | `type` | 나머지 필드 | 용도 |
 |---|---|---|
+| `walkthrough` | `step`(단계 번호, 0부터) | 지금 보는 단계 설명 (**AI 설명 듣기**) |
 | `step` | `step`(단계 번호, 0부터), `question`(300자 이하) | 지금 보는 단계에 대한 질문 |
+| `problem` | 없음 | 변형 문제의 문제 글. 정답은 주지 않고, 서버가 모든 조건이 글에 들어갔는지 확인한 뒤 보냄 |
 | `mistake` | `answer`: 스케줄링은 `{ kind: "scheduling", gantt, avgWaiting, avgTurnaround }`, 페이지 교체는 `{ kind: "paging", columns, faults }` | 내 풀이가 틀린 이유 |
 
-응답은 `{ text }`(AI 답) 또는 `{ error }`(안내 문장)입니다. `columns`는 참조마다 `{ frames: (number | null)[] | null, hit: boolean | null }`입니다.
+응답은 `{ text }`(AI 답) 또는 `{ error }`(안내 문장)입니다. `step`·`walkthrough`에는 그 단계까지 화면에 보이는 값만 사실로 줍니다. `columns`는 참조마다 `{ frames: (number | null)[] | null, hit: boolean | null }`입니다.

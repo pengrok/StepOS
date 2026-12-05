@@ -1,7 +1,7 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { simulatePaging } from "../engine";
-import { prepareExplain, runExplain, type ExplainJob } from "./aiExplain";
+import { missingInProblemText, prepareExplain, runExplain, type ExplainJob } from "./aiExplain";
 import { getLlm } from "./llm";
 import { SAMPLE_PAGING } from "./samples";
 import { PagingSpecSchema, SchedulingSpecSchema } from "./schema";
@@ -27,6 +27,20 @@ function mockModel(text: string, finish: "stop" | "length" = "stop") {
     doGenerate: async (opts) => {
       calls.push(opts.prompt);
       return { content: [{ type: "text", text }], finishReason: { unified: finish, raw: undefined }, usage, warnings: [] };
+    },
+  });
+  return { model, calls };
+}
+
+// 호출마다 차례로 다른 글을 돌려주는 가짜 AI
+function mockSeq(...texts: string[]) {
+  let n = 0;
+  const calls: unknown[] = [];
+  const model = new MockLanguageModelV4({
+    doGenerate: async (opts) => {
+      calls.push(opts.prompt);
+      const text = texts[Math.min(n++, texts.length - 1)];
+      return { content: [{ type: "text", text }], finishReason: { unified: "stop", raw: undefined }, usage, warnings: [] };
     },
   });
   return { model, calls };
@@ -102,6 +116,74 @@ describe("AI 설명 요청 검증", () => {
   });
 });
 
+describe("AI 설명 듣기와 변형 문제 글 요청", () => {
+  it("AI 설명 듣기: 질문 없이 그 단계의 엔진 사실을 준다", () => {
+    const r = prepareExplain({ type: "walkthrough", spec: srtf, step: 1 });
+    expect(r).toMatchObject({ ok: true, job: { type: "walkthrough", facts: expect.stringContaining("지금 보는 단계: 시각 1") } });
+    expect(prepareExplain({ type: "walkthrough", spec: srtf, step: 99 })).toMatchObject({ ok: false, message: "없는 단계입니다." });
+  });
+
+  it("변형 문제 글: 조건만 주고 정답은 주지 않는다", () => {
+    const f = facts({ type: "problem", spec: srtf });
+    expect(f).toContain("알고리즘: SRTF");
+    expect(f).toContain("P1: 도착 0, 실행 8");
+    expect(f).toContain("구할 것: 간트 차트, 평균 대기 시간, 평균 반환 시간");
+    expect(f).not.toContain("6.5"); // 정답(평균 대기 시간)
+    expect(f).not.toContain("간트 차트: P1");
+  });
+
+  it("변형 문제 글: 우선순위 규칙과 페이지 교체 조건", () => {
+    const pri = SchedulingSpecSchema.parse({
+      kind: "scheduling",
+      algorithm: "PRIORITY",
+      processes: [{ id: "A", arrival: 0, burst: 3, priority: 2 }],
+      rules: { preemptive: true },
+    });
+    expect(facts({ type: "problem", spec: pri })).toContain("우선순위 규칙: 숫자가 작을수록 높음, 선점형");
+    expect(facts({ type: "problem", spec: lru })).toContain(`참조열: ${lru.references.join(" ")}`);
+  });
+});
+
+describe("AI가 쓴 문제 글의 조건 확인", () => {
+  const good = `어느 시스템에 다음 프로세스가 도착한다.
+P1: 도착 0, 실행 8
+P2: 도착 1, 실행 4
+P3: 도착 2, 실행 9
+P4: 도착 3, 실행 5
+SRTF로 스케줄링할 때 간트 차트와 평균 대기 시간, 평균 반환 시간을 구하시오.`;
+
+  it("모든 조건이 들어 있으면 통과", () => {
+    expect(missingInProblemText(srtf, good)).toEqual([]);
+    // 문장으로 풀어 써도 통과
+    expect(missingInProblemText(srtf, good.replace("P2: 도착 1, 실행 4", "P2는 시각 1에 도착하며 실행 시간은 4이다."))).toEqual([]);
+  });
+
+  it("값이 빠지거나 바뀌면 찾아낸다", () => {
+    expect(missingInProblemText(srtf, good.replace("P3: 도착 2, 실행 9", "P3: 도착 2, 실행 7"))).toEqual(["P3(2, 9)"]);
+    expect(missingInProblemText(srtf, good.replace("P4: 도착 3, 실행 5\n", ""))).toEqual(["P4(3, 5)"]);
+    // 도착과 실행을 뒤바꿈
+    expect(missingInProblemText(srtf, good.replace("P2: 도착 1, 실행 4", "P2: 실행 4, 도착 1"))).toEqual(["P2(1, 4)"]);
+  });
+
+  it("프로세스 이름에 붙은 숫자는 값으로 세지 않는다", () => {
+    const s = SchedulingSpecSchema.parse({ kind: "scheduling", algorithm: "FCFS", processes: [P("P10", 0, 3), P("P1", 1, 10)] });
+    expect(missingInProblemText(s, "P10: 도착 0, 실행 3\nP1: 도착 1, 실행 10")).toEqual([]);
+    expect(missingInProblemText(s, "P10: 도착 0, 실행 3\nP1: 도착 1")).toEqual(["P1(1, 10)"]);
+  });
+
+  it("RR은 타임 퀀텀, 페이지 교체는 프레임 수와 참조열 순서를 확인한다", () => {
+    const rr = SchedulingSpecSchema.parse({ ...srtf, algorithm: "RR", quantum: 3 });
+    expect(missingInProblemText(rr, good)).toEqual(["타임 퀀텀 3"]);
+    expect(missingInProblemText(rr, `${good}\n타임 퀀텀은 3이다.`)).toEqual([]);
+    const refs = lru.references.join(" ");
+    expect(missingInProblemText(lru, `프레임 3개, 참조열: ${refs}`)).toEqual([]);
+    expect(missingInProblemText(lru, `프레임 3개, 참조열: ${lru.references.slice(1).join(" ")}`)).toEqual([`참조열 ${refs}`]);
+    expect(missingInProblemText(lru, `참조열: ${refs}`)).toEqual(["프레임 3개"]);
+    // 참조열에 3이 있어도 프레임 수가 틀리면 찾아낸다
+    expect(missingInProblemText(lru, `프레임 2개, 참조열: ${refs}`)).toEqual(["프레임 3개"]);
+  });
+});
+
 describe("내 풀이와 같은 정답이 나오는 조건 (엔진 확인)", () => {
   it("SRTF 문제를 SJF 순서로 풀면 SJF·HRN과 같다고 알려 준다", () => {
     const parsed = { segments: [{ id: "P1" }, { id: "P2" }, { id: "P4" }, { id: "P3" }] };
@@ -145,6 +227,33 @@ describe("AI 호출", () => {
   it("마크다운 기호를 걷어 내고, 잘린 답에는 말줄임표를 붙인다", async () => {
     const { model } = mockModel("## 이유\n**P2**가 더 짧습니다", "length");
     expect(await runExplain(model, job)).toMatchObject({ ok: true, text: "이유\nP2가 더 짧습니다…" });
+  });
+
+  it("AI 설명 듣기는 설명용 지시문을 쓴다", async () => {
+    const { model, calls } = mockModel("설명");
+    await runExplain(model, { type: "walkthrough", facts: "지금 보는 단계: 시각 1" });
+    const prompt = JSON.stringify(calls[0]);
+    expect(prompt).toContain("처음 배우는 학생");
+    expect(prompt).toContain("이 단계를 설명해 주세요.");
+  });
+
+  it("문제 글에 조건이 빠지면 이유를 알려 주고 한 번 다시 쓰게 한다", async () => {
+    const job = prepareExplain({ type: "problem", spec: srtf });
+    if (!job.ok) throw new Error(job.message);
+    const good = "P1: 도착 0, 실행 8\nP2: 도착 1, 실행 4\nP3: 도착 2, 실행 9\nP4: 도착 3, 실행 5\n평균 대기 시간을 구하시오.";
+    const { model, calls } = mockSeq("P1: 도착 0, 실행 8\n평균 대기 시간을 구하시오.", good);
+    const r = await runExplain(model, job.job);
+    expect(r).toMatchObject({ ok: true, text: good, tokens: 760 });
+    expect(calls).toHaveLength(2);
+    expect(JSON.stringify(calls[1])).toContain("빠졌거나 바뀐 조건이 있습니다: P2(1, 4), P3(2, 9), P4(3, 5)");
+  });
+
+  it("두 번 모두 조건이 빠지면 표로 풀라고 안내한다", async () => {
+    const job = prepareExplain({ type: "problem", spec: srtf });
+    if (!job.ok) throw new Error(job.message);
+    const { model, calls } = mockSeq("조건 없는 글");
+    expect(await runExplain(model, job.job)).toMatchObject({ ok: false, message: expect.stringContaining("표의 조건으로") });
+    expect(calls).toHaveLength(2);
   });
 
   it("빈 답이면 실패로 알린다", async () => {

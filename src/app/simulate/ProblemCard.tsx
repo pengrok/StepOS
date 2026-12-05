@@ -1,8 +1,9 @@
 import type { ProblemSpec } from "@/lib/schema";
+import AiProblemText from "./AiProblemText";
 import { ALG_NAME } from "./ui";
 
-// 지금 푸는 문제의 조건. 손으로 풀 때 보면서 쓴다.
-export default function ProblemCard({ spec, open }: { spec: ProblemSpec; open: boolean }) {
+// 지금 푸는 문제의 조건. 손으로 풀 때 보면서 쓴다. 변형 문제면 AI가 쓴 문제 글을 함께 보여 준다.
+export default function ProblemCard({ spec, open, variant = false }: { spec: ProblemSpec; open: boolean; variant?: boolean }) {
   return (
     <details open={open} className="group mt-6 border-2 border-ink bg-surface p-4 sm:p-5">
       <summary className="cursor-pointer text-lg font-bold">
@@ -13,6 +14,8 @@ export default function ProblemCard({ spec, open }: { spec: ProblemSpec; open: b
           {spec.kind === "scheduling" ? `, 프로세스 ${spec.processes.length}개` : `, 프레임 ${spec.frames}개, 참조 ${spec.references.length}개`}
         </span>
       </summary>
+
+      {variant && <AiProblemText spec={spec} />}
 
       {spec.kind === "scheduling" ? (
         <div className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
