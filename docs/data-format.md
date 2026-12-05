@@ -183,4 +183,15 @@ LLM 설명은 반드시 `reason`의 값만 근거로 씁니다. 숫자를 새로
 
 학생이 CPU 쉼을 적지 않았으면 정답에서도 쉼 구간을 빼고 비교합니다. 평균 시간은 `6.5`, `17/3`처럼 적고, 소수로 적었으면 그 자릿수에서 반올림한 값이 같으면 맞다고 봅니다.
 
-진단 결과(`CheckResult.mismatch`)에는 `title`, `expected`(정답), `actual`(내 풀이), `lines`(원인), `focusStep`(애니메이션에서 보여 줄 단계)이 들어 있습니다. AI 오답 원인 설명은 이 값을 받아 덧붙입니다.
+진단 결과(`CheckResult.mismatch`)에는 `title`, `expected`(정답), `actual`(내 풀이), `lines`(원인), `focusStep`(애니메이션에서 보여 줄 단계)이 들어 있습니다. AI 오답 원인 설명은 이 값을 받아 덧붙입니다. 브라우저가 보낸 진단 결과는 쓰지 않고, 서버가 학생 풀이(간트 차트 글이나 프레임 표)를 받아 엔진으로 다시 진단합니다.
+
+## AI 설명 요청 (`POST /api/explain`)
+
+JSON으로 보냅니다. `spec`은 위의 문제 조건 형식이고, 서버가 `ProblemSpecSchema`로 검증한 뒤 엔진을 다시 돌립니다.
+
+| `type` | 나머지 필드 | 용도 |
+|---|---|---|
+| `step` | `step`(단계 번호, 0부터), `question`(300자 이하) | 지금 보는 단계에 대한 질문 |
+| `mistake` | `answer`: 스케줄링은 `{ kind: "scheduling", gantt, avgWaiting, avgTurnaround }`, 페이지 교체는 `{ kind: "paging", columns, faults }` | 내 풀이가 틀린 이유 |
+
+응답은 `{ text }`(AI 답) 또는 `{ error }`(안내 문장)입니다. `columns`는 참조마다 `{ frames: (number | null)[] | null, hit: boolean | null }`입니다.

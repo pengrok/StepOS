@@ -9,6 +9,7 @@ import { explainPagingStep, explainSchedStep, type Explanation } from "@/lib/exp
 import { pagingQuestion, schedQuestion, type Question } from "@/lib/predict";
 import { PROCESS_COLORS, simulateUrl, type SimulateMode } from "@/lib/samples";
 import { makeVariant } from "@/lib/variant";
+import AskAi from "./AskAi";
 import CheckAnswer from "./CheckAnswer";
 import Compare from "./Compare";
 import ProblemCard from "./ProblemCard";
@@ -229,17 +230,7 @@ export default function Simulator({ spec, mode }: { spec: ProblemSpec; mode: Sim
                   <li key={k}>{l}</li>
                 ))}
               </ul>
-              <form className="mt-5 flex gap-2" onSubmit={(e) => e.preventDefault()}>
-                <label htmlFor="ask" className="sr-only">
-                  이 단계에 대해 질문하기
-                </label>
-                <input
-                  id="ask"
-                  placeholder="이 단계에서 궁금한 점 (AI 연결 예정)"
-                  className="min-w-0 flex-1 border border-pencil/40 bg-paper px-3 py-2 text-sm"
-                  disabled
-                />
-              </form>
+              <AskAi spec={spec} step={i} />
               {spec.assumptions.length > 0 && (
                 <p className="mt-4 text-sm text-pencil">적용한 가정: {spec.assumptions.join(", ")}</p>
               )}

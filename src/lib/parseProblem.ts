@@ -100,7 +100,11 @@ function toSpec(o: LlmOutput) {
   return parsed;
 }
 
-export async function parseProblem(model: LanguageModel, input: ParseInput, signal?: AbortSignal): Promise<ParseResult> {
+// 공급사별 추가 설정 (예: Gemini 생각 수준). "ai" 패키지가 타입을 따로 내보내지 않아 generateText 인자에서 꺼낸다
+export type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]["providerOptions"]>;
+export type CallOptions = { signal?: AbortSignal; providerOptions?: ProviderOptions };
+
+export async function parseProblem(model: LanguageModel, input: ParseInput, { signal, providerOptions }: CallOptions = {}): Promise<ParseResult> {
   let tokens = 0;
   let feedback = "";
   // 형식 검증에 실패하면 이유를 알려 주고 한 번만 다시 요청한다
@@ -120,6 +124,7 @@ export async function parseProblem(model: LanguageModel, input: ParseInput, sign
         maxOutputTokens: LIMITS.maxOutputTokens,
         maxRetries: 1,
         abortSignal: signal,
+        providerOptions,
       });
       tokens += res.usage.totalTokens ?? 0;
       output = res.output;

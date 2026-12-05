@@ -1,10 +1,10 @@
+import { checkAiLimit, aiLimiter, clientIp, errorResponse as error } from "@/lib/aiGuard";
 import { getLlm } from "@/lib/llm";
 import { LIMITS, parseProblem } from "@/lib/parseProblem";
-import { createLimiter } from "@/lib/rateLimit";
 
 // POST /api/parse (multipart/form-data: text, image) → { spec, notes } 또는 { error }
 
-// SECURITY: LLM10 (Unbounded Consumption) — 입력 크기 제한, 출력 토큰 상한, IP별 요청·토큰 한도, 하루 전체 토큰 차단기, 30초 시간 제한, 키는 서버 환경변수에만
+// SECURITY: LLM10 (Unbounded Consumption) — 입력 크기 제한, 출력 토큰 상한, IP별 요청·토큰 한도와 하루 전체 토큰 상한(aiGuard, /api/explain과 공유), 30초 시간 제한, 키는 서버 환경변수에만
 // OWASP: Top 10 for LLM Applications 2025 (v2025.1, published November 2025)
 // Confidence: MODERATE — 로그인이 없어 IP 기준 제한. 한도는 서버 인스턴스마다 따로 셈
 // Level: Moderate
@@ -13,17 +13,8 @@ import { createLimiter } from "@/lib/rateLimit";
 // Requires layering: 출력 검증(parseProblem의 ProblemSpecSchema), 공유 저장소 기반 한도(배포 규모가 커질 때)
 // Applied by: llm-secure-patterns v1.0.0 / LLM Endpoint Hardening
 // Date applied: 2026-11-28
-const limiter = createLimiter({
-  windowMs: 10 * 60_000,
-  maxRequests: Number(process.env.PARSE_MAX_REQUESTS_PER_10MIN ?? 10),
-  maxTokens: Number(process.env.PARSE_MAX_TOKENS_PER_10MIN ?? 40_000),
-  dailyTokens: Number(process.env.PARSE_DAILY_TOKEN_LIMIT ?? 1_000_000),
-});
 
 export const maxDuration = 60;
-
-const error = (status: number, message: string, headers?: HeadersInit) =>
-  Response.json({ error: message }, { status, headers });
 
 export async function POST(request: Request) {
   const llm = getLlm();
@@ -50,16 +41,9 @@ export async function POST(request: Request) {
   const hasImage = image instanceof File && image.size > 0;
   if (!text?.trim() && !hasImage) return error(400, "문제 글을 넣거나 사진을 올려 주세요.");
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  const allowed = limiter.check(ip);
-  if (!allowed.ok)
-    return error(
-      429,
-      allowed.reason === "daily"
-        ? "오늘 AI 사용량이 모두 찼습니다. 오른쪽 표에 직접 입력하세요."
-        : `요청이 너무 많습니다. ${Math.ceil(allowed.retryAfterSec / 60)}분 뒤에 다시 시도하세요.`,
-      { "Retry-After": String(allowed.retryAfterSec) },
-    );
+  const ip = clientIp(request);
+  const limited = checkAiLimit(ip, "오른쪽 표에 직접 입력하세요.");
+  if (limited) return limited;
 
   try {
     const result = await parseProblem(
@@ -68,9 +52,9 @@ export async function POST(request: Request) {
         text: text ?? undefined,
         image: hasImage ? { data: new Uint8Array(await image.arrayBuffer()), mediaType: image.type } : undefined,
       },
-      AbortSignal.timeout(30_000),
+      { signal: AbortSignal.timeout(30_000), providerOptions: llm.providerOptions },
     );
-    limiter.record(ip, result.tokens);
+    aiLimiter.record(ip, result.tokens);
     // 문제 내용은 기록하지 않는다. 비용 추적용 토큰 수만 남긴다.
     console.log(JSON.stringify({ route: "parse", provider: llm.provider, model: llm.modelId, ok: result.ok, tokens: result.tokens }));
     return result.ok ? Response.json({ spec: result.spec, notes: result.notes }) : error(422, result.message);

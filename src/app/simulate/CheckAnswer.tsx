@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PagingTrace, ProblemSpec, SchedulingTrace } from "@/engine";
+import { requestExplain } from "@/lib/aiClient";
+import type { MistakeAnswer } from "@/lib/aiExplain";
 import {
   checkPaging,
   checkScheduling,
@@ -11,6 +13,7 @@ import {
   type PagingInputColumn,
 } from "@/lib/checkAnswer";
 import { josa } from "@/lib/describe";
+import { similarPaging, similarScheduling } from "@/lib/similar";
 import { Btn, fmtNum } from "./ui";
 
 type Props = {
@@ -39,12 +42,20 @@ export default function CheckAnswer({ spec, trace, placement, revealed, onSubmit
   const [editing, setEditing] = useState(true);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState<MistakeAnswer | null>(null); // AI 오답 설명에 보낼 풀이
+  const [similar, setSimilar] = useState<string[]>([]); // 내 풀이와 같은 정답이 나오는 조건 (엔진 확인)
+  const [ai, setAi] = useState<{ state: "idle" | "loading" } | { state: "done"; text: string } | { state: "error"; message: string }>({
+    state: "idle",
+  });
+  const aiRun = useRef(0); // 답을 기다리는 사이 풀이를 다시 확인하면 늦게 온 답을 버린다
 
   const parsed = parseUserGantt(text, ids);
   const unit = spec.kind === "scheduling" ? "구간" : "참조";
 
   const submit = () => {
     let r: CheckResult;
+    let answer: MistakeAnswer;
+    let findSimilar: () => string[];
     if (spec.kind === "scheduling" && trace.kind === "scheduling") {
       if (!parsed.segments.length && !avgW.trim() && !avgT.trim()) return setError("간트 차트나 평균 시간 중 하나는 넣어 주세요.");
       if (parsed.unknown.length)
@@ -54,7 +65,10 @@ export default function CheckAnswer({ spec, trace, placement, revealed, onSubmit
         ["평균 반환 시간", avgT],
       ])
         if (v.trim() && !parseAnswerNumber(v)) return setError(`${josa(label, "은", "는")} 6.5나 17/3처럼 숫자로 적어 주세요.`);
-      r = checkScheduling(spec, trace, { segments: parsed.segments, avgWaiting: avgW, avgTurnaround: avgT });
+      const input = { segments: parsed.segments, avgWaiting: avgW, avgTurnaround: avgT };
+      r = checkScheduling(spec, trace, input);
+      answer = { kind: "scheduling", gantt: text, avgWaiting: avgW, avgTurnaround: avgT };
+      findSimilar = () => similarScheduling(spec, input);
     } else if (spec.kind === "paging" && trace.kind === "paging") {
       if (cells.some((row) => row.some((v) => v.trim() !== "" && !/^\d+$/.test(v.trim()))))
         return setError("프레임 칸에는 페이지 번호(숫자)만 넣어 주세요.");
@@ -66,12 +80,28 @@ export default function CheckAnswer({ spec, trace, placement, revealed, onSubmit
       r = checkPaging(spec, trace, cols, faults);
       if (r.compared === 0 && !r.mismatch && !r.numbers.length)
         return setError("결과 칸(부재·적중)이나 프레임, 부재 횟수 중 하나는 넣어 주세요.");
+      answer = { kind: "paging", columns: cols, faults };
+      findSimilar = () => similarPaging(spec, cols, faults);
     } else return;
+    const wrong = r.mismatch !== null || r.numbers.some((n) => !n.ok);
     setError("");
     setResult(r);
+    setSent(wrong ? answer : null);
+    setSimilar(wrong ? findSimilar() : []);
+    aiRun.current++;
+    setAi({ state: "idle" });
     setEditing(false);
     setOpen(true);
     onSubmitted(r.mismatch ? r.mismatch.focusStep : null);
+  };
+
+  const askAi = async () => {
+    if (!sent) return;
+    const run = ++aiRun.current;
+    setAi({ state: "loading" });
+    const r = await requestExplain({ type: "mistake", spec, answer: sent });
+    if (run !== aiRun.current) return;
+    setAi(r.ok ? { state: "done", text: r.text } : { state: "error", message: r.message });
   };
 
   const form = (
@@ -90,6 +120,7 @@ export default function CheckAnswer({ spec, trace, placement, revealed, onSubmit
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submit()}
             autoComplete="off"
+            maxLength={1000}
             placeholder="예) P1 0-1, P2 1-5, P4 5-10   또는   P1 P2 P4"
             className="mt-2 w-full border border-pencil/40 bg-paper px-3 py-2"
           />
@@ -261,7 +292,32 @@ export default function CheckAnswer({ spec, trace, placement, revealed, onSubmit
           ))}
         </ul>
       )}
-      <button type="button" onClick={() => setEditing(true)} className="text-sm underline">
+      {similar.length > 0 && (
+        <p className="border-l-4 border-marker bg-paper p-3 font-medium">
+          내 풀이는 다음 조건으로 푼 정답과 같습니다: {similar.join(", ")}. 문제의 알고리즘과 규칙을 다시 확인해 보세요.
+        </p>
+      )}
+      {sent && (
+        <div>
+          {ai.state === "done" ? (
+            <div className="animate-rise border-l-4 border-pencil/40 bg-paper p-4">
+              <h3 className="font-bold">AI 설명</h3>
+              <p className="mt-1 whitespace-pre-line leading-relaxed">{ai.text}</p>
+              <p className="mt-2 text-xs text-pencil">AI 설명입니다. 정답과 처음 틀린 곳은 위의 엔진 진단을 기준으로 보세요.</p>
+            </div>
+          ) : (
+            <Btn onClick={askAi} disabled={ai.state === "loading"}>
+              {ai.state === "loading" ? "AI가 설명을 쓰는 중…" : "AI에게 틀린 이유 더 묻기"}
+            </Btn>
+          )}
+          {ai.state === "error" && (
+            <p role="alert" className="mt-2 text-sm text-fault">
+              {ai.message}
+            </p>
+          )}
+        </div>
+      )}
+      <button type="button" onClick={() => setEditing(true)} className="block text-sm underline">
         풀이 고치기
       </button>
     </div>
