@@ -2,7 +2,8 @@
 
 스텝OS는 운영체제 문제를 한 단계씩 시뮬레이션하는 웹 앱입니다. CPU 스케줄링 6종(FCFS, SJF, SRTF, HRN, RR, 우선순위)과 페이지 교체 3종(FIFO, LRU, OPT)을 지원하고, 단계마다 무엇을 왜 골랐는지 보여 줍니다.
 
-- 미리보기: https://claude.ai/artifact/95GVQjSwwz5LX2S91ctDgX (링크가 있으면 누구나 열 수 있음)
+- 배포 주소: https://stepos.vercel.app (AI 기능 포함, 누구나 열 수 있음)
+- 이전 미리보기: https://claude.ai/artifact/95GVQjSwwz5LX2S91ctDgX (12. 4. 이전 화면, AI 기능 없음)
 - 진행 상황과 결정 기록: [docs/progress.md](docs/progress.md)
 - 문제 조건·단계 기록 형식: [docs/data-format.md](docs/data-format.md)
 - 사용자 테스트 진행 자료: [docs/user-test.md](docs/user-test.md)
@@ -72,7 +73,7 @@ AI는 세 곳에 씁니다. 정답 계산은 모두 엔진이 하고, AI는 엔�
 
 AI가 채운 조건은 항상 오른쪽 표에서 확인하고 고친 뒤 실행합니다. 정답 계산은 AI가 아니라 엔진이 합니다.
 
-Vercel에 배포할 때는 같은 이름의 환경변수를 Vercel 프로젝트 설정에 넣습니다. 미리보기 링크(claude.ai 페이지)에서는 외부 API를 부를 수 없어서 AI 문제 해석이 동작하지 않습니다.
+Vercel에 배포할 때는 같은 이름의 환경변수를 Vercel 프로젝트 설정에 넣습니다(아래 "Vercel에 배포하기"). 미리보기 링크(claude.ai 페이지)에서는 외부 API를 부를 수 없어서 AI 기능이 동작하지 않습니다.
 
 사용량 제한: 세 AI 기능이 한도를 함께 씁니다. 접속 주소(IP)마다 10분에 10번, 하루 전체 토큰 20만 개까지 AI를 부릅니다. `gemini-3.6-flash` 유료 요금으로 따져도 하루 최대 1달러 안쪽입니다. 값은 `.env.local`의 `AI_`로 시작하는 항목에서 바꿉니다. 로그인이 없어서 IP 기준이고, 서버 인스턴스마다 따로 셉니다.
 
@@ -107,6 +108,33 @@ npm test
 ## Vercel에 배포하기
 
 API 키가 없어도 배포할 수 있습니다. AI 버튼만 "아직 설정되지 않았습니다"로 나오고 나머지 기능은 모두 동작합니다.
+
+### 지금 쓰는 방법: 이 폴더에서 바로 배포 (CLI)
+
+https://stepos.vercel.app 은 Vercel 계정 `fkrlssh`(팀 `promp2`, 프로젝트 `stepos`)에서 CLI로 배포했습니다. GitHub 저장소 주인이 아니어서 자동 배포 연결은 하지 않았습니다. **코드를 고친 뒤에는 직접 다시 배포해야 사이트에 반영됩니다.**
+
+1. 로컬에서 테스트와 빌드를 확인합니다.
+
+   ```bash
+   npm test
+   npm run build
+   ```
+
+2. 운영 배포를 합니다. 처음 한 번은 `npx vercel login`으로 로그인합니다.
+
+   ```bash
+   npx vercel deploy --prod
+   ```
+
+3. 끝에 `Aliased https://stepos.vercel.app`이 나오면 정상입니다.
+
+- 올리지 않을 파일은 `.vercelignore`에 있습니다. `.env.local`(API 키)은 올라가지 않습니다.
+- API 키는 Vercel 프로젝트의 환경변수 `GOOGLE_GENERATIVE_AI_API_KEY`(Production, 값 숨김)에 넣어 두었습니다. 키를 바꾸면 `npx vercel env rm GOOGLE_GENERATIVE_AI_API_KEY production`으로 지우고 `npx vercel env add GOOGLE_GENERATIVE_AI_API_KEY production`으로 다시 넣은 뒤 다시 배포합니다.
+- `npx vercel link`를 하면 CLI가 `.env.local`에 `VERCEL_OIDC_TOKEN` 줄을 덧붙입니다. git과 배포에서 모두 빠지므로 그대로 두어도 됩니다.
+
+### 다른 방법: GitHub 저장소 연결 (저장소 주인 계정)
+
+GitHub에 올릴 때마다 자동으로 배포되게 하려면 저장소 주인(`pengrok`) 계정의 Vercel에서 다음처럼 합니다.
 
 준비물: GitHub 계정(이 저장소가 올라가 있어야 함), Vercel 계정
 
