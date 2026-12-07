@@ -32,7 +32,7 @@ const base = {
   quantum: 2,
   frames: null,
   references: [],
-  rules: { preemptive: null, lowerIsHigher: null },
+  rules: { preemptive: null, lowerIsHigher: null, tieBreakById: null, rrArrivalFirst: null },
   notes: [],
 };
 
@@ -54,11 +54,18 @@ describe("AI 문제 해석", () => {
       algorithm: "PRIORITY",
       quantum: null,
       processes: [{ id: "A", arrival: 0, burst: 3, priority: 2 }],
-      rules: { preemptive: true, lowerIsHigher: null },
+      rules: { ...base.rules, preemptive: true },
     });
     const r = await parseProblem(model, { text: "..." });
     expect(r.ok && r.spec.kind === "scheduling" && r.spec.rules).toMatchObject({ preemptive: true, lowerIsHigher: true });
     expect(r.ok && r.spec.assumptions).toEqual(["같은 시각에 도착하면 문제에 적힌 순서대로 처리", "우선순위는 숫자가 작을수록 높음"]);
+  });
+
+  it("문제에 적힌 동시 도착·RR 큐 규칙은 조건에 넣고 가정에 넣지 않는다 (연습문제 s07, s12)", async () => {
+    const { model } = mockModel({ ...base, rules: { ...base.rules, tieBreakById: true, rrArrivalFirst: false } });
+    const r = await parseProblem(model, { text: "..." });
+    expect(r.ok && r.spec.kind === "scheduling" && r.spec.rules).toMatchObject({ tieBreak: "id", rrArrivalFirst: false });
+    expect(r.ok && r.spec.assumptions).toEqual([]);
   });
 
   it("페이지 교체 문제", async () => {
