@@ -33,6 +33,14 @@ const LlmOutput = z.object({
   rules: z.object({
     preemptive: z.boolean().nullable().describe("우선순위 스케줄링이 선점형이라고 문제에 적혀 있으면 true, 비선점이면 false, 언급이 없으면 null"),
     lowerIsHigher: z.boolean().nullable().describe("우선순위 숫자가 작을수록 높다고 적혀 있으면 true, 클수록 높다면 false, 언급이 없으면 null"),
+    tieBreakById: z
+      .boolean()
+      .nullable()
+      .describe("같은 시각에 도착한 프로세스를 번호(이름) 순으로 처리하라고 적혀 있으면 true, 문제에 적힌 순서라고 적혀 있으면 false, 언급이 없으면 null"),
+    rrArrivalFirst: z
+      .boolean()
+      .nullable()
+      .describe("RR에서 새로 도착한 프로세스와 퀀텀이 끝난 프로세스가 겹칠 때, 새로 도착한 쪽을 먼저 큐에 넣으면 true, 퀀텀이 끝난 쪽을 먼저 넣으면 false, 언급이 없으면 null"),
   }),
   notes: z.array(z.string()).describe("문제를 읽으면서 확실하지 않았던 점. 한국어로 짧게. 없으면 빈 배열"),
 });
@@ -57,7 +65,7 @@ export const SYSTEM_PROMPT = `<role>
 </input_rules>
 
 <fields>
-- isOsProblem: CPU 스케줄링이나 페이지 교체 문제이면 true. 운영체제 문제가 아니거나 글과 사진을 읽을 수 없으면 false로 하고, kind, algorithm, quantum, frames, rules의 두 값은 null, processes와 references는 빈 배열로 둔다. notes에 이유를 한 줄 쓴다.
+- isOsProblem: CPU 스케줄링이나 페이지 교체 문제이면 true. 운영체제 문제가 아니거나 글과 사진을 읽을 수 없으면 false로 하고, kind, algorithm, quantum, frames, rules의 네 값은 null, processes와 references는 빈 배열로 둔다. notes에 이유를 한 줄 쓴다.
 - kind: CPU 스케줄링이면 "scheduling", 페이지 교체면 "paging".
 - algorithm: 아래 용어 표로 고른다. 이 목록에 없는 알고리즘(MLFQ, 다단계 큐, LFU, 클럭, 2차 기회 등)이면 isOsProblem은 true, algorithm은 null로 두고 notes에 알고리즘 이름을 적는다.
 - processes: 스케줄링 문제의 프로세스 표. 문제에 나온 순서대로 적는다.
@@ -71,6 +79,9 @@ export const SYSTEM_PROMPT = `<role>
 - references: 페이지 교체의 참조열. 적힌 순서대로 모두 적는다. 스케줄링이면 빈 배열.
 - rules.preemptive: 우선순위 스케줄링에만 쓴다. 선점형이면 true, 비선점형이면 false, 문제에 언급이 없으면 null. SJF와 SRTF의 구분은 이 값이 아니라 algorithm으로 한다.
 - rules.lowerIsHigher: 우선순위 숫자가 작을수록 높으면 true, 클수록 높으면 false, 방향을 알 수 없으면 null.
+- rules.tieBreakById: 모든 스케줄링 문제에 쓴다. 같은 시각에 도착한 프로세스를 번호나 이름 순으로 처리하라고 적혀 있으면 true, 문제(표)에 적힌 순서대로라고 적혀 있으면 false, 언급이 없으면 null.
+- rules.rrArrivalFirst: RR에만 쓴다. 같은 시각에 새로 도착한 프로세스와 퀀텀이 끝난 프로세스가 있을 때 새로 도착한 쪽을 먼저 큐에 넣으라고 적혀 있으면 true, 퀀텀이 끝난 쪽을 먼저 넣으라고 적혀 있으면 false, 언급이 없으면 null.
+- 문제에 적힌 규칙은 notes에만 적지 말고 반드시 해당 rules 값으로 옮긴다.
 - notes: 읽으면서 확실하지 않았던 점, 기본값으로 채운 점, 고르지 않은 다른 알고리즘. 한국어로 짧게, 많아야 5개. 없으면 빈 배열.
 </fields>
 
@@ -98,6 +109,9 @@ export const SYSTEM_PROMPT = `<role>
 - null: "우선순위가 높은 것을 먼저 실행한다"처럼 높다는 말만 있고 숫자와의 관계가 없을 때. 표나 풀이 예시를 보고 짐작해 채우지 않는다.
 - preemptive=true: "선점형", "선점 우선순위", "더 높은 우선순위가 도착하면 즉시 CPU를 빼앗는다", preemptive
 - preemptive=false: "비선점", "한번 CPU를 잡으면 끝날 때까지 실행", non-preemptive
+- tieBreakById=true: "프로세스 번호가 작은 것부터", "이름 순으로", "번호 순으로 처리"
+- rrArrivalFirst=true: "새로 도착한 프로세스를 먼저 큐에 넣는다", "도착한 프로세스가 퀀텀이 끝난 프로세스보다 앞에 선다"
+- rrArrivalFirst=false: "퀀텀이 끝난 프로세스를 먼저 큐에 넣는다", "선점된 프로세스가 새로 도착한 프로세스보다 앞에 선다"
 </priority_direction>
 
 <photo_hints>
@@ -118,13 +132,13 @@ A | 0 | 6 | 2
 B | 2 | 3 | 4
 간트 차트를 그리고 평균 대기 시간을 구하시오.
 </문제>
-출력: {"isOsProblem":true,"kind":"scheduling","algorithm":"PRIORITY","processes":[{"id":"A","arrival":0,"burst":6,"priority":2},{"id":"B","arrival":2,"burst":3,"priority":4}],"quantum":null,"frames":null,"references":[],"rules":{"preemptive":true,"lowerIsHigher":false},"notes":[]}
+출력: {"isOsProblem":true,"kind":"scheduling","algorithm":"PRIORITY","processes":[{"id":"A","arrival":0,"burst":6,"priority":2},{"id":"B","arrival":2,"burst":3,"priority":4}],"quantum":null,"frames":null,"references":[],"rules":{"preemptive":true,"lowerIsHigher":false,"tieBreakById":null,"rrArrivalFirst":null},"notes":[]}
 </example>
 <example>
 <문제>
 페이지 프레임이 3개인 시스템에서 참조 문자열이 1, 2, 3, 4, 1, 2일 때 최근 최소 사용 알고리즘의 페이지 부재 횟수는?
 </문제>
-출력: {"isOsProblem":true,"kind":"paging","algorithm":"LRU","processes":[],"quantum":null,"frames":3,"references":[1,2,3,4,1,2],"rules":{"preemptive":null,"lowerIsHigher":null},"notes":[]}
+출력: {"isOsProblem":true,"kind":"paging","algorithm":"LRU","processes":[],"quantum":null,"frames":3,"references":[1,2,3,4,1,2],"rules":{"preemptive":null,"lowerIsHigher":null,"tieBreakById":null,"rrArrivalFirst":null},"notes":[]}
 </example>
 </examples>
 
@@ -140,8 +154,9 @@ export type ParseResult =
 // 문제에 없어 기본값을 쓴 규칙을 가정으로 적는다
 function defaultAssumptions(o: LlmOutput, spec: ProblemSpec): string[] {
   if (spec.kind !== "scheduling") return [];
-  const a = ["같은 시각에 도착하면 문제에 적힌 순서대로 처리"];
-  if (spec.algorithm === "RR") a.push("퀀텀 종료와 도착이 겹치면 새로 도착한 프로세스가 먼저 줄을 섬");
+  const a: string[] = [];
+  if (o.rules.tieBreakById === null) a.push("같은 시각에 도착하면 문제에 적힌 순서대로 처리");
+  if (spec.algorithm === "RR" && o.rules.rrArrivalFirst === null) a.push("퀀텀 종료와 도착이 겹치면 새로 도착한 프로세스가 먼저 줄을 섬");
   if (spec.algorithm === "PRIORITY") {
     if (o.rules.lowerIsHigher === null) a.push("우선순위는 숫자가 작을수록 높음");
     if (o.rules.preemptive === null) a.push("비선점 우선순위");
@@ -162,6 +177,8 @@ function toSpec(o: LlmOutput) {
           rules: {
             ...(o.rules.preemptive !== null && { preemptive: o.rules.preemptive }),
             ...(o.rules.lowerIsHigher !== null && { lowerIsHigher: o.rules.lowerIsHigher }),
+            ...(o.rules.tieBreakById !== null && { tieBreak: o.rules.tieBreakById ? "id" : "input" }),
+            ...(o.rules.rrArrivalFirst !== null && { rrArrivalFirst: o.rules.rrArrivalFirst }),
           },
           assumptions,
         };

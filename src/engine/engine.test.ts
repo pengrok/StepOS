@@ -97,6 +97,15 @@ describe("CPU 스케줄링", () => {
     expect(order(sched({ algorithm: "FCFS", processes: procs, rules: { tieBreak: "id" } }))).toBe("P1:0-1 P2:1-2");
   });
 
+  it("비교값이 같은 후보는 아이디 순으로 고르고, 동점으로는 선점하지 않는다 (교수님 자문)", () => {
+    // 시각 5에 P3(도착 1)과 P2(도착 2)의 실행 시간이 2로 같다 → 먼저 온 P3이 아니라 P2
+    const sjf = [P("P1", 0, 5), P("P3", 1, 2), P("P2", 2, 2)];
+    expect(order(sched({ algorithm: "SJF", processes: sjf }))).toBe("P1:0-5 P2:5-7 P3:7-9");
+    // 시각 2에 P2(5)가 P1 남은 시간(5)과 같아도 선점하지 않는다
+    const srtf = [P("P1", 0, 7), P("P2", 2, 5), P("P3", 4, 3)];
+    expect(order(sched({ algorithm: "SRTF", processes: srtf }))).toBe("P1:0-7 P3:7-10 P2:10-15");
+  });
+
   it("CPU가 쉬는 구간", () => {
     const t = sched({ algorithm: "FCFS", processes: [P("P1", 2, 1), P("P2", 5, 1)] });
     expect(order(t)).toBe("-:0-2 P1:2-3 -:3-5 P2:5-6");

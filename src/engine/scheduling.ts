@@ -65,6 +65,13 @@ export function simulateScheduling(spec: SchedulingSpec): SchedulingTrace {
     return d;
   };
   const pick = (cands: string[]) => cands.reduce((best, c) => (compare(c, best) < 0 ? c : best));
+  // 디스패치에서 비교값이 같으면 프로세스 아이디 순 (담당 교수님 자문, 12. 8.). 선점 판단에는 쓰지 않는다
+  const byIdOrder = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+  const pickForDispatch = (cands: string[]) =>
+    cands.reduce((best, c) => {
+      const d = compare(c, best);
+      return d < 0 || (d === 0 && byIdOrder(c, best) < 0) ? c : best;
+    });
   const reasonFor = (cands: string[], chosen: string): Reason => ({
     ...RULES[alg],
     candidates: cands.map((id) => ({ id, value: metricValue(id) })),
@@ -104,7 +111,7 @@ export function simulateScheduling(spec: SchedulingSpec): SchedulingTrace {
     // 3. 디스패치
     if (!running && ready.length) {
       const cands = [...ready];
-      const chosen = alg === "FCFS" || alg === "RR" ? ready[0] : pick(cands);
+      const chosen = alg === "FCFS" || alg === "RR" ? ready[0] : pickForDispatch(cands);
       events.push({ type: "dispatch", id: chosen, reason: reasonFor(cands, chosen) });
       ready.splice(ready.indexOf(chosen), 1);
       running = chosen;
