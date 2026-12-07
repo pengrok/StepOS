@@ -25,7 +25,8 @@ export type LlmConfig = {
   modelId: string;
   fallbackModelId: string | null;
   model: LanguageModel;
-  providerOptions?: ProviderOptions;
+  providerOptions?: ProviderOptions; // 조건 옮기기·문제 글처럼 추론이 거의 필요 없는 일 (생각 수준 low)
+  explainProviderOptions?: ProviderOptions; // 단계 질문·설명·오답 원인처럼 이유를 따져야 하는 일 (생각 수준 medium)
 };
 
 type ModelV4 = Extract<LanguageModel, { specificationVersion: "v4" }>;
@@ -54,10 +55,11 @@ export function withFallback(primary: ModelV4, fallback: ModelV4, afterMs = FALL
   };
 }
 
-// Gemini 3 이후 모델은 생각(thinking) 토큰도 출력 요금으로 센다. 조건 옮기기와 짧은 설명에는 깊은 추론이
-// 필요 없으므로 생각 수준을 낮춰 비용과 답변 잘림을 줄인다.
-function googleOptions(modelId: string): ProviderOptions | undefined {
-  return /^gemini-[34]/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: "low" } } } : undefined;
+// Gemini 3 이후 모델은 생각(thinking) 토큰도 출력 요금으로 센다. 조건 옮기기와 문제 글에는 깊은 추론이
+// 필요 없으므로 low로, 왜 그런지 따져야 하는 설명에는 medium으로 둔다 (12. 7. 답변 품질 개선).
+// 생각 토큰은 출력 한도에서도 빠지므로 설명의 maxOutputTokens를 넉넉히 둔다 (aiExplain.ts).
+function googleOptions(modelId: string, level: "low" | "medium"): ProviderOptions | undefined {
+  return /^gemini-[34]/.test(modelId) ? { google: { thinkingConfig: { thinkingLevel: level } } } : undefined;
 }
 
 export function getLlm(): LlmConfig | null {
@@ -80,6 +82,13 @@ export function getLlm(): LlmConfig | null {
   const model = fallbackModelId ? withFallback(make(modelId), make(fallbackModelId)) : make(modelId);
   // 두 Gemini 모델은 같은 생각 수준 옵션을 받는다
   return provider === "google"
-    ? { provider, modelId, fallbackModelId, model, providerOptions: googleOptions(modelId) }
+    ? {
+        provider,
+        modelId,
+        fallbackModelId,
+        model,
+        providerOptions: googleOptions(modelId, "low"),
+        explainProviderOptions: googleOptions(modelId, "medium"),
+      }
     : { provider, modelId, fallbackModelId, model };
 }

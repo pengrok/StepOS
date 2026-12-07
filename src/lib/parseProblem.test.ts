@@ -81,6 +81,21 @@ describe("AI 문제 해석", () => {
     expect(r).toMatchObject({ ok: false, message: expect.stringContaining("직접 입력") });
   });
 
+  it("지원하지 않는 알고리즘이면 그 이름과 지원 범위를 알려 준다", async () => {
+    const { model } = mockModel({ ...base, algorithm: null, notes: ["MLFQ(다단계 피드백 큐)"] });
+    const r = await parseProblem(model, { text: "MLFQ로 스케줄링하시오" });
+    expect(r).toMatchObject({ ok: false, message: expect.stringContaining("다루지 않는 알고리즘입니다 (MLFQ(다단계 피드백 큐))") });
+  });
+
+  it("지시문에 교재 용어 동의어 표와 예시가 있다", async () => {
+    const { model, calls } = mockModel(base);
+    await parseProblem(model, { text: "..." });
+    expect(JSON.stringify(calls[0])).toContain("시간 할당량");
+    const { SYSTEM_PROMPT } = await import("./parseProblem");
+    expect(SYSTEM_PROMPT).toContain("<examples>");
+    expect(SYSTEM_PROMPT.trimEnd().endsWith("</final_instruction>")).toBe(true);
+  });
+
   it("운영체제 문제가 아니면 거절한다", async () => {
     const { model } = mockModel({ ...base, isOsProblem: false, kind: null, algorithm: null });
     const r = await parseProblem(model, { text: "오늘 날씨는?" });

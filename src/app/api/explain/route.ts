@@ -43,7 +43,8 @@ export async function POST(request: Request) {
   try {
     const result = await runExplain(llm.model, prepared.job, {
       signal: AbortSignal.timeout(30_000),
-      providerOptions: llm.providerOptions,
+      // 변형 문제 글은 조건을 옮겨 쓰는 일이라 생각 수준을 낮게, 나머지 설명은 이유를 따져야 해서 높게 둔다
+      providerOptions: prepared.job.type === "problem" ? llm.providerOptions : llm.explainProviderOptions,
     });
     aiLimiter.record(ip, result.tokens);
     // 질문과 풀이 내용은 기록하지 않는다. 비용 추적용 토큰 수만 남긴다.

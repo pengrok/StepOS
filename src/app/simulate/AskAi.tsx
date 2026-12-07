@@ -33,7 +33,12 @@ export default function AskAi({ spec, step }: { spec: ProblemSpec; step: number 
     const at = step;
     setPending("ask");
     setError(null);
-    const r = await requestExplain({ type: "step", spec, step: at, question: q });
+    // 같은 단계에서 앞서 주고받은 질문과 답을 함께 보내 이어서 물을 수 있게 한다 (최근 3개)
+    const history = answers
+      .filter((x) => x.step === at)
+      .slice(-3)
+      .map(({ q, a }) => ({ q, a }));
+    const r = await requestExplain({ type: "step", spec, step: at, question: q, history });
     setPending(null);
     if (!r.ok) return setError({ step: at, message: r.message });
     setAnswers((xs) => [...xs, { step: at, q, a: r.text }]);
