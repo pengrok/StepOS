@@ -1,0 +1,382 @@
+{
+  "meta": {
+    "site": "https://stepos.vercel.app",
+    "name": "after",
+    "at": "2026-12-08T07:30:31.380Z"
+  },
+  "results": [
+    {
+      "id": 1,
+      "title": "AI 설명 듣기: FIFO 8번째 참조(페이지 1 적중)",
+      "action": "walkthrough",
+      "spec": {
+        "kind": "paging",
+        "algorithm": "FIFO",
+        "frames": 3,
+        "references": [
+          1,
+          2,
+          3,
+          4,
+          1,
+          2,
+          5,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "step": 7,
+      "ok": true,
+      "status": 200,
+      "request": {
+        "type": "walkthrough",
+        "spec": {
+          "kind": "paging",
+          "algorithm": "FIFO",
+          "frames": 3,
+          "references": [
+            1,
+            2,
+            3,
+            4,
+            1,
+            2,
+            5,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "assumptions": []
+        },
+        "step": 7
+      },
+      "answer": "8번째 참조에서 페이지 1을 불렀을 때 이미 프레임 2에 들어 있어서 부재가 아니라 적중으로 처리되며 프레임은 그대로 유지됩니다. FIFO 알고리즘은 참조한 페이지가 프레임에 있어 적중하더라도 기존에 들어온 순서를 전혀 바꾸지 않는 규칙을 따르기 때문입니다. 학생들이 종종 적중하면 그 페이지가 최신으로 갱신되어 순서가 바뀐다고 착각하지만, FIFO는 오직 부재가 발생해 새 페이지가 들어올 때만 순서에 변화가 생깁니다.",
+      "error": null,
+      "ms": 12191,
+      "viaScreen": true,
+      "sawOnScreen": true
+    },
+    {
+      "id": 2,
+      "title": "AI 설명 듣기: SJF 시각 7(가장 짧은 P3 선택)",
+      "action": "walkthrough",
+      "spec": {
+        "kind": "scheduling",
+        "algorithm": "SJF",
+        "processes": [
+          {
+            "id": "P1",
+            "arrival": 0,
+            "burst": 7
+          },
+          {
+            "id": "P2",
+            "arrival": 2,
+            "burst": 4
+          },
+          {
+            "id": "P3",
+            "arrival": 4,
+            "burst": 1
+          },
+          {
+            "id": "P4",
+            "arrival": 5,
+            "burst": 4
+          }
+        ]
+      },
+      "step": 4,
+      "ok": true,
+      "status": 200,
+      "request": {
+        "type": "walkthrough",
+        "spec": {
+          "kind": "scheduling",
+          "algorithm": "SJF",
+          "processes": [
+            {
+              "id": "P1",
+              "arrival": 0,
+              "burst": 7
+            },
+            {
+              "id": "P2",
+              "arrival": 2,
+              "burst": 4
+            },
+            {
+              "id": "P3",
+              "arrival": 4,
+              "burst": 1
+            },
+            {
+              "id": "P4",
+              "arrival": 5,
+              "burst": 4
+            }
+          ],
+          "rules": {
+            "tieBreak": "input",
+            "rrArrivalFirst": true,
+            "lowerIsHigher": true,
+            "preemptive": false
+          },
+          "assumptions": []
+        },
+        "step": 4
+      },
+      "answer": "시각 7에 P1이 끝난 뒤 준비 큐에 있던 프로세스들 중에서 P3이 새로 선택되어 실행됩니다. 준비 큐의 후보인 P2의 실행 시간은 4, P3은 1, P4는 4이므로 가장 짧은 값을 가진 P3이 골라졌습니다. SJF는 비선점 방식이라 실행 중에는 작업을 바꾸지 않지만 CPU가 빌 때는 준비 큐 전체를 다시 확인하여 가장 짧은 것을 고른다는 점에 주의해야 합니다.",
+      "error": null,
+      "ms": 16482,
+      "viaScreen": true,
+      "sawOnScreen": true
+    },
+    {
+      "id": 3,
+      "title": "단계 질문: HRN 시각 13",
+      "action": "ask",
+      "spec": {
+        "kind": "scheduling",
+        "algorithm": "HRN",
+        "processes": [
+          {
+            "id": "A",
+            "arrival": 0,
+            "burst": 3
+          },
+          {
+            "id": "B",
+            "arrival": 2,
+            "burst": 6
+          },
+          {
+            "id": "C",
+            "arrival": 4,
+            "burst": 4
+          },
+          {
+            "id": "D",
+            "arrival": 6,
+            "burst": 5
+          },
+          {
+            "id": "E",
+            "arrival": 8,
+            "burst": 2
+          }
+        ]
+      },
+      "step": 7,
+      "question": "D가 먼저 도착했는데 왜 E가 먼저 실행돼요?",
+      "ok": true,
+      "status": 200,
+      "request": {
+        "type": "step",
+        "spec": {
+          "kind": "scheduling",
+          "algorithm": "HRN",
+          "processes": [
+            {
+              "id": "A",
+              "arrival": 0,
+              "burst": 3
+            },
+            {
+              "id": "B",
+              "arrival": 2,
+              "burst": 6
+            },
+            {
+              "id": "C",
+              "arrival": 4,
+              "burst": 4
+            },
+            {
+              "id": "D",
+              "arrival": 6,
+              "burst": 5
+            },
+            {
+              "id": "E",
+              "arrival": 8,
+              "burst": 2
+            }
+          ],
+          "rules": {
+            "tieBreak": "input",
+            "rrArrivalFirst": true,
+            "lowerIsHigher": true,
+            "preemptive": false
+          },
+          "assumptions": []
+        },
+        "step": 7,
+        "question": "D가 먼저 도착했는데 왜 E가 먼저 실행돼요?",
+        "history": []
+      },
+      "answer": "시각 13에 응답 비율을 계산하면 E가 3.50으로 D의 2.40보다 커서 D보다 E가 먼저 실행됩니다. D는 시각 6에 도착해 대기 시간 7이고, E는 시각 8에 도착해 대기 시간 5지만 실행 시간이 짧아 비율이 더 높게 나옵니다. HRN은 단순히 먼저 도착한 순서가 아니라 대기 시간과 실행 시간을 함께 반영한 응답 비율로 우선순위를 정하기 때문입니다. 그래서 먼저 도착한 D보다 응답 비율이 더 큰 E가 먼저 선택됩니다. E는 다음 단계인 시각 15까지 2만큼 실행됩니다.",
+      "error": null,
+      "ms": 19056,
+      "viaScreen": true,
+      "sawOnScreen": true
+    },
+    {
+      "id": 4,
+      "title": "단계 질문: SRTF 시각 1(남은 시간 동점)",
+      "action": "ask",
+      "spec": {
+        "kind": "scheduling",
+        "algorithm": "SRTF",
+        "processes": [
+          {
+            "id": "P1",
+            "arrival": 0,
+            "burst": 4
+          },
+          {
+            "id": "P2",
+            "arrival": 1,
+            "burst": 3
+          }
+        ]
+      },
+      "step": 1,
+      "question": "남은 시간이 같은데 왜 P2가 P1을 선점하지 않아요?",
+      "ok": true,
+      "status": 200,
+      "request": {
+        "type": "step",
+        "spec": {
+          "kind": "scheduling",
+          "algorithm": "SRTF",
+          "processes": [
+            {
+              "id": "P1",
+              "arrival": 0,
+              "burst": 4
+            },
+            {
+              "id": "P2",
+              "arrival": 1,
+              "burst": 3
+            }
+          ],
+          "rules": {
+            "tieBreak": "input",
+            "rrArrivalFirst": true,
+            "lowerIsHigher": true,
+            "preemptive": false
+          },
+          "assumptions": []
+        },
+        "step": 1,
+        "question": "남은 시간이 같은데 왜 P2가 P1을 선점하지 않아요?",
+        "history": []
+      },
+      "answer": "P1과 P2의 남은 시간이 둘 다 3으로 같지만, SRTF에서는 남은 시간이 더 짧을 때만 선점하기 때문에 P2가 P1을 바꾸지 않습니다. 새로 도착한 P2의 남은 시간은 3이고 현재 실행 중인 P1의 남은 시간도 3이어서 P2가 우세하지 않습니다. 남은 시간이 같을 때는 새로운 프로세스가 들어와도 이미 실행 중인 프로세스를 그대로 유지하는 규칙을 따릅니다. 따라서 P1은 선점당하지 않고 CPU를 계속 유지하며, 다음 단계인 시각 4까지 이어서 실행됩니다.",
+      "error": null,
+      "ms": 8877,
+      "viaScreen": true,
+      "sawOnScreen": true
+    },
+    {
+      "id": 5,
+      "title": "틀린 이유: RR 큐 삽입 순서를 반대로 적용한 풀이",
+      "action": "mistake",
+      "spec": {
+        "kind": "scheduling",
+        "algorithm": "RR",
+        "quantum": 2,
+        "processes": [
+          {
+            "id": "P1",
+            "arrival": 0,
+            "burst": 5
+          },
+          {
+            "id": "P2",
+            "arrival": 1,
+            "burst": 3
+          },
+          {
+            "id": "P3",
+            "arrival": 2,
+            "burst": 1
+          },
+          {
+            "id": "P4",
+            "arrival": 3,
+            "burst": 2
+          },
+          {
+            "id": "P5",
+            "arrival": 4,
+            "burst": 3
+          }
+        ]
+      },
+      "gantt": "P1 0-2, P2 2-4, P1 4-6, P3 6-7, P4 7-9, P2 9-10, P5 10-12, P1 12-13, P5 13-14",
+      "ok": true,
+      "status": 200,
+      "request": {
+        "type": "mistake",
+        "spec": {
+          "kind": "scheduling",
+          "algorithm": "RR",
+          "processes": [
+            {
+              "id": "P1",
+              "arrival": 0,
+              "burst": 5
+            },
+            {
+              "id": "P2",
+              "arrival": 1,
+              "burst": 3
+            },
+            {
+              "id": "P3",
+              "arrival": 2,
+              "burst": 1
+            },
+            {
+              "id": "P4",
+              "arrival": 3,
+              "burst": 2
+            },
+            {
+              "id": "P5",
+              "arrival": 4,
+              "burst": 3
+            }
+          ],
+          "quantum": 2,
+          "rules": {
+            "tieBreak": "input",
+            "rrArrivalFirst": true,
+            "lowerIsHigher": true,
+            "preemptive": false
+          },
+          "assumptions": []
+        },
+        "answer": {
+          "kind": "scheduling",
+          "gantt": "P1 0-2, P2 2-4, P1 4-6, P3 6-7, P4 7-9, P2 9-10, P5 10-12, P1 12-13, P5 13-14",
+          "avgWaiting": "",
+          "avgTurnaround": ""
+        }
+      },
+      "answer": "시각 4에 P1을 실행한 것이 처음 달라진 부분이며, 이 풀이는 퀀텀이 끝난 프로세스를 새로 도착한 프로세스보다 먼저 줄 세워 푼 정답과 처음부터 끝까지 같습니다. 시각 2에 도착한 P3이 이미 준비 큐 맨 앞에 줄을 서 있었기 때문에, P1의 퀀텀이 끝났을 때 P1이 아니라 P3을 먼저 실행해야 합니다. 라운드 로빈 알고리즘은 실행 시간과 관계없이 준비 큐에 먼저 줄을 선 순서대로 CPU를 할당하기 때문입니다. 이 순서 차이로 인해 평균 대기 시간과 반환 시간도 정답과 달라지게 되었습니다. 다음에는 퀀텀이 끝날 때 준비 큐에 어떤 프로세스들이 어떤 순서로 줄을 서 있는지 먼저 확인하세요.",
+      "error": null,
+      "ms": 7196,
+      "viaScreen": true,
+      "sawOnScreen": null
+    }
+  ]
+}
