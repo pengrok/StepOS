@@ -43,3 +43,7 @@ next-env.d.ts
 
 # Claude Code 개인 스킬 (레포에 넣지 않음)
 .claude/skills/ponytail*/
+
+# AI 답변 비교·평가 결과 (scripts/ai-compare.mjs, npm run ai:eval이 만듦). 각자 로컬에만 둔다
+docs/ai-compare/
+docs/ai-eval-report.md
